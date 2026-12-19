@@ -11,14 +11,18 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 15
     steps:
       - name: Acordar API
         env:
           API_URL: ${{ vars.API_URL || 'https://conecta-barra-api-k4xh.onrender.com' }}
         run: |
-          for i in 1 2 3; do
-            if curl -fsS --max-time 70 "$API_URL/api/health"; then echo; exit 0; fi
-            echo "tentativa $i falhou; aguardando"; sleep 20
+          # Até 10 tentativas: o cold start do Render pode passar de 30-60s e
+          # as primeiras chamadas podem falhar enquanto a API ainda acorda.
+          for i in $(seq 1 10); do
+            if curl -fsS --max-time 50 "$API_URL/api/health"; then echo; exit 0; fi
+            espera=$((i * 10)); [ "$espera" -gt 30 ] && espera=30
+            echo "tentativa $i falhou; aguardando ${espera}s"
+            sleep "$espera"
           done
           exit 1
